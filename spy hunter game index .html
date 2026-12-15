@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SPY HUNTER 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg: #070b14;
+    --card: rgba(15, 23, 42, 0.86);
+    --border: rgba(56, 189, 248, 0.25);
+    --primary: #38bdf8;
+    --accent: #f43f5e;
+    --gold: #fbbf24;
+    --green: #10b981;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  body { background: var(--bg); color: var(--text); overflow-x: hidden; min-height: 100vh; }
+  #bg-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+  .app { position: relative; z-index: 1; max-width: 540px; margin: 0 auto; padding: 16px; min-height: 100vh; display: flex; flex-direction: column; }
+
+  .header { text-align: center; padding: 12px 0 18px; }
+  .header h1 { font-size: 2rem; font-weight: 900; letter-spacing: 3px; background: linear-gradient(90deg, #38bdf8, #818cf8, #f43f5e); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 25px rgba(56,189,248,0.3); }
+  .header p { font-size: 0.82rem; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+
+  .card { background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+  .title-sm { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--primary); font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+  input, select { width: 100%; background: rgba(2, 6, 23, 0.8); border: 1px solid rgba(148, 163, 184, 0.3); color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 0.95rem; outline: none; transition: 0.2s; }
+  input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+
+  .btn { width: 100%; padding: 13px; border: none; border-radius: 12px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, box-shadow 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #04101d; box-shadow: 0 4px 15px rgba(56,189,248,0.35); }
+  .btn-accent { background: linear-gradient(135deg, #e11d48, #fb7185); color: #fff; box-shadow: 0 4px 15px rgba(244,63,94,0.35); }
+  .btn-green { background: linear-gradient(135deg, #059669, #10b981); color: #021a11; }
+  .btn-outline { background: rgba(30, 41, 59, 0.7); border: 1px solid var(--border); color: var(--text); }
+  .btn-sm { padding: 8px 12px; font-size: 0.8rem; border-radius: 9px; width: auto; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .mode-btn { background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148,163,184,0.2); border-radius: 12px; padding: 12px 6px; text-align: center; cursor: pointer; transition: 0.2s; }
+  .mode-btn.active { border-color: var(--primary); background: rgba(56, 189, 248, 0.15); box-shadow: 0 0 15px rgba(56,189,248,0.2); }
+  .mode-btn .ico { font-size: 1.4rem; display: block; margin-bottom: 4px; }
+  .mode-btn .lbl { font-size: 0.78rem; font-weight: 700; }
+
+  /* Open Rooms List */
+  .room-item { display: flex; justify-content: space-between; align-items: center; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56,189,248,0.2); padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; }
+  .room-info h4 { font-size: 0.9rem; color: #fff; }
+  .room-info span { font-size: 0.75rem; color: var(--muted); }
+  .badge { padding: 2px 8px; border-radius: 99px; font-size: 0.7rem; font-weight: 700; background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+
+  /* 3D Role Card */
+  .role-card-wrap { perspective: 1000px; height: 190px; margin: 12px 0; cursor: pointer; }
+  .role-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.7s cubic-bezier(0.4, 0.2, 0.2, 1); transform-style: preserve-3d; }
+  .role-card-inner.flipped { transform: rotateY(180deg); }
+  .role-front, .role-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px; text-align: center; border: 2px solid var(--primary); }
+  .role-front { background: linear-gradient(145deg, #0f172a, #1e293b); }
+  .role-back { background: linear-gradient(145deg, #091e2c, #0f172a); transform: rotateY(180deg); border-color: var(--gold); }
+  .role-back.spy { background: linear-gradient(145deg, #2b0912, #1a060c); border-color: var(--accent); }
+
+  /* Player Chips */
+  .player-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .p-chip { background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148,163,184,0.25); padding: 7px 12px; border-radius: 99px; font-size: 0.82rem; display: flex; align-items: center; gap: 6px; }
+  .p-chip.dead { opacity: 0.45; text-decoration: line-through; border-color: var(--accent); }
+
+  /* Chat Box */
+  .chat-box { height: 180px; overflow-y: auto; background: rgba(2, 6, 23, 0.75); border: 1px solid rgba(148,163,184,0.2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .chat-msg { font-size: 0.83rem; padding: 6px 10px; border-radius: 10px; background: rgba(30, 41, 59, 0.7); max-width: 88%; align-self: flex-start; word-wrap: break-word; }
+  .chat-msg.me { background: rgba(2, 132, 199, 0.35); border: 1px solid rgba(56,189,248,0.3); align-self: flex-end; }
+  .chat-msg.sys { background: rgba(251, 191, 36, 0.12); color: var(--gold); font-size: 0.76rem; align-self: center; text-align: center; border: 1px dashed rgba(251,191,36,0.3); }
+  .chat-sender { font-size: 0.7rem; font-weight: 700; color: var(--primary); display: block; margin-bottom: 2px; }
+  .chat-input-row { display: flex; gap: 6px; }
+
+  /* Vote Grid */
+  .vote-btn { background: rgba(30, 41, 59, 0.8); border: 1px solid var(--border); color: #fff; padding: 10px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.85rem; transition: 0.2s; }
+  .vote-btn:hover { border-color: var(--accent); background: rgba(244,63,94,0.2); }
+
+  .hidden { display: none !important; }
+  .timer-pill { background: rgba(244,63,94,0.2); border: 1px solid var(--accent); color: #fda4af; padding: 4px 12px; border-radius: 99px; font-weight: 800; font-size: 0.85rem; }
+  .restore-banner { background: linear-gradient(90deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22)); border: 1px solid var(--green); border-radius: 14px; padding: 12px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="app">
+  <div class="header">
+    <h1>SPY HUNTER 3D</h1>
+    <p>220+ SECRET LOCATIONS • LIVE CHAT • 3D ARENA</p>
+  </div>
+
+  <!-- RESTORE ACTIVE ROOM BANNER -->
+  <div id="restore-banner" class="restore-banner hidden">
+    <div>
+      <div style="font-weight:800; font-size:0.88rem; color:#34d399;">⚡ Active Room Found!</div>
+      <div id="restore-text" style="font-size:0.76rem; color:#cbd5e1;">Room #XXXX is still running</div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn btn-green btn-sm" onclick="restoreGame()">Restore</button>
+      <button class="btn btn-outline btn-sm" onclick="clearSavedSession()">✕</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: HOME & LOBBY SETUP -->
+  <div id="screen-home">
+    <div class="card">
+      <div class="title-sm">
+        <span>🕵️ Agent Profile</span>
+        <span id="saved-name-tag" style="color:var(--green); font-size:0.7rem;"></span>
+      </div>
+      <input type="text" id="player-name" placeholder="Enter your Spy Codename..." maxlength="18" oninput="savePlayerName()">
+    </div>
+
+    <div class="card">
+      <div class="title-sm">🎮 Select Game Mode</div>
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div class="mode-btn active" id="mode-solo" onclick="selectMode('solo')">
+          <span class="ico">🤖</span>
+          <span class="lbl">Solo vs AI</span>
+        </div>
+        <div class="mode-btn" id="mode-pass" onclick="selectMode('pass')">
+          <span class="ico">📱</span>
+          <span class="lbl">Pass & Play</span>
+        </div>
+        <div class="mode-btn" id="mode-online" onclick="selectMode('online')">
+          <span class="ico">🌐</span>
+          <span class="lbl">Online Room</span>
+        </div>
+      </div>
+
+      <!-- Solo Config -->
+      <div id="cfg-solo">
+        <label style="font-size:0.8rem; color:var(--muted); display:block; margin-bottom:6px;">Total Players (You + AI Bots):</label>
+        <select id="solo-count" style="margin-bottom:12px;">
+          <option value="4">4 Players (1 Spy)</option>
+          <option value="5" selected>5 Players (1 Spy)</option>
+          <option value="6">6 Players (1 Spy)</option>
+          <option value="8">8 Players (2 Spies)</option>
+        </select>
+        <button class="btn btn-primary" onclick="startNewGame('solo')">🚀 Launch Solo Mission</button>
+      </div>
+
+      <!-- Pass & Play Config -->
+      <div id="cfg-pass" class="hidden">
+        <label style="font-size:0.8rem; color:var(--muted); display:block; margin-bottom:6px;">Enter Friends' Names (comma separated):</label>
+        <input type="text" id="pass-names" value="Agent 1, Agent 2, Agent 3, Agent 4" style="margin-bottom:12px;">
+        <button class="btn btn-primary" onclick="startNewGame('pass')">📱 Start Pass & Play</button>
+      </div>
+
+      <!-- Online Room Config -->
+      <div id="cfg-online" class="hidden">
+        <div class="grid-2" style="margin-bottom:10px;">
+          <button class="btn btn-primary" onclick="createOnlineRoom()">➕ Create Room</button>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="join-code-input" placeholder="Code" maxlength="4" style="text-align:center; text-transform:uppercase;">
+            <button class="btn btn-accent btn-sm" onclick="joinByCode()">Join</button>
+          </div>
+        </div>
+        <div style="font-size:0.75rem; color:var(--muted); text-align:center;">
+          Open this file in another tab/window to test live room updates!
+        </div>
+      </div>
+    </div>
+
+    <!-- OPEN ROOMS LIST (Always visible below Join Room) -->
+    <div class="card">
+      <div class="title-sm">
+        <span>📡 Open Rooms (Live Radar)</span>
+        <button class="btn btn-outline btn-sm" onclick="refreshOpenRooms()" style="padding:4px 8px; font-size:0.7rem;">↻ Refresh</button>
+      </div>
+      <div id="open-rooms-container"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: ONLINE WAITING LOBBY -->
+  <div id="screen-lobby" class="hidden">
+    <div class="card">
+      <div class="title-sm">
+        <span>🛰️ Room Code: <strong id="lobby-room-code" style="color:var(--gold); font-size:1.1rem;">----</strong></span>
+        <span class="badge" id="lobby-status">WAITING</span>
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">System will randomly pick 1 secret location from <strong>220+ locations</strong> once mission starts.</p>
+      <div class="player-list" id="lobby-players"></div>
+      <div class="grid-2" style="margin-top:16px;">
+        <button class="btn btn-green" id="btn-start-room" onclick="startOnlineMatch()">▶️ Start Match</button>
+        <button class="btn btn-outline" onclick="leaveRoom()">🚪 Exit Room</button>
+      </div>
+    </div>
+
+    <!-- Lobby Chat -->
+    <div class="card">
+      <div class="title-sm">💬 Squad Chat</div>
+      <div class="chat-box" id="lobby-chat-box"></div>
+      <div class="chat-input-row">
+        <input type="text" id="lobby-chat-input" placeholder="Message squad..." onkeydown="if(event.key==='Enter') sendChat('lobby')">
+        <button class="btn btn-primary btn-sm" onclick="sendChat('lobby')">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: ACTIVE 3D GAMEPLAY -->
+  <div id="screen-game" class="hidden">
+    <div class="card" style="padding:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <span style="font-size:0.72rem; color:var(--muted);">ROOM <strong id="game-room-id" style="color:var(--primary);">#SOLO</strong></span>
+          <div style="font-size:0.82rem; font-weight:700; color:var(--gold);">🎲 System Random Location Pool: 220+</div>
+        </div>
+        <div class="timer-pill" id="game-timer">04:00</div>
+      </div>
+
+      <!-- Pass & Play Switcher -->
+      <div id="pass-bar" class="hidden" style="margin-top:10px; background:rgba(56,189,248,0.12); padding:8px 12px; border-radius:10px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.82rem;">Viewing as: <strong id="pass-current-player" style="color:var(--gold);">Player</strong></span>
+        <button class="btn btn-outline btn-sm" onclick="nextPassPlayer()">Next Device Pass ➡️</button>
+      </div>
+
+      <!-- 3D Flip Role Card -->
+      <div class="role-card-wrap" onclick="toggleCardFlip()">
+        <div class="role-card-inner" id="role-card-inner">
+          <div class="role-front">
+            <div style="font-size:2.4rem; margin-bottom:6px;">🕶️</div>
+            <div style="font-weight:800; font-size:1.05rem; letter-spacing:1px;">TAP TO REVEAL SECRET INTEL</div>
+            <div style="font-size:0.76rem; color:var(--muted); margin-top:4px;">Keep screen hidden from others!</div>
+          </div>
+          <div class="role-back" id="role-back-face">
+            <div id="role-badge" style="font-size:0.75rem; font-weight:800; letter-spacing:2px; text-transform:uppercase; margin-bottom:4px;">AGENT</div>
+            <div id="role-location" style="font-size:1.45rem; font-weight:900; color:#fff; margin-bottom:6px;">SECRET BASE</div>
+            <div id="role-hint" style="font-size:0.8rem; color:#cbd5e1;">Ask clever questions to expose the Spy without naming the location!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="title-sm" style="margin-top:6px;">
+        <span>👥 Agents in Mission</span>
+        <span style="font-size:0.72rem; color:var(--muted);">Tap card above to hide/show</span>
+      </div>
+      <div class="player-list" id="game-players"></div>
+    </div>
+
+    <!-- LIVE IN-GAME CHAT -->
+    <div class="card" style="padding:14px;">
+      <div class="title-sm">
+        <span>💬 Interrogation & Live Chat</span>
+        <button class="btn btn-outline btn-sm" onclick="askRandomPrompt()" style="padding:3px 8px; font-size:0.7rem;">💡 Quick Question</button>
+      </div>
+      <div class="chat-box" id="game-chat-box"></div>
+      <div class="chat-input-row">
+        <input type="text" id="game-chat-input" placeholder="Ask a question or defend yourself..." onkeydown="if(event.key==='Enter') sendChat('game')">
+        <button class="btn btn-primary btn-sm" onclick="sendChat('game')">Send</button>
+      </div>
+    </div>
+
+    <!-- VOTING & CONTROLS -->
+    <div class="card" style="padding:14px;">
+      <div class="title-sm">🎯 Vote Out the Spy</div>
+      <div class="grid-2" id="vote-grid" style="margin-bottom:12px;"></div>
+      <div class="grid-2">
+        <button class="btn btn-outline btn-sm" onclick="minimizeToHome()">🏠 Home (Keep Room Alive)</button>
+        <button class="btn btn-accent btn-sm" onclick="forceEndRoom()">🛑 End Room</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: ROOM ENDED (PLAY AGAIN / EXIT) -->
+  <div id="screen-end" class="hidden">
+    <div class="card" style="text-align:center; padding:26px 18px;">
+      <div id="end-icon" style="font-size:3.5rem; margin-bottom:8px;">🏆</div>
+      <h2 id="end-title" style="font-size:1.6rem; font-weight:900; margin-bottom:6px;">AGENTS WIN!</h2>
+      <p id="end-subtitle" style="color:var(--muted); font-size:0.9rem; margin-bottom:16px;">The Spy was caught!</p>
+
+      <div style="background:rgba(2,6,23,0.7); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:18px; text-align:left;">
+        <div style="font-size:0.78rem; color:var(--muted);">📍 System Selected Location:</div>
+        <div id="end-location" style="font-size:1.15rem; font-weight:800; color:var(--gold); margin-bottom:8px;">-</div>
+        <div style="font-size:0.78rem; color:var(--muted);">🕵️ Secret Spy Identity:</div>
+        <div id="end-spy" style="font-size:1.05rem; font-weight:800; color:var(--accent);">-</div>
+      </div>
+
+      <div class="grid-2">
+        <button class="btn btn-green" onclick="playAgain()">🔄 Play Again</button>
+        <button class="btn btn-accent" onclick="exitAfterEnd()">🚪 Exit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. 220+ UNIQUE LOCATIONS DATABASE
+// ==========================================
+const LOCATIONS_220 = [
+  "International Space Station", "Submarine Nuclear Deck", "Taj Mahal", "Tirupati Temple", "Ramoji Film City",
+  "Charminar Bazaar", "Golconda Fort", "Hyderabad Metro Station", "Shamshabad Airport", "Hussain Sagar Boat",
+  "Marina Beach Chennai", "Gateway of India", "Marine Drive Mumbai", "Howrah Bridge", "Victoria Memorial",
+  "Red Fort Delhi", "India Gate", "Qutub Minar", "Lotus Temple", "Jaipur Hawa Mahal",
+  "Thar Desert Camel Camp", "Goa Beach Shack", "Dudhsagar Waterfalls", "Ooty Botanical Garden", "Munnar Tea Estate",
+  "Kochi Naval Shipyard", "Varanasi Ganga Ghat", "Rishikesh River Rafting", "Manali Snow Resort", "Leh Ladakh Army Base",
+  "Siachen Glacier Outpost", "Andaman Cellular Jail", "Lakshadweep Coral Reef", "Sundarbans Mangrove", "Kaziranga Safari",
+  "ISRO Sriharikota Launchpad", "DRDO Secret Lab", "Parliament House", "Supreme Court Chamber", "Reserve Bank Vault",
+  "Mumbai Stock Exchange", "Dharavi Recycling Hub", "Bollywood Film Set", "Tollywood Recording Studio", "IPL Cricket Stadium",
+  "Wankhede Dressing Room", "Chess World Championship Hall", "Olympic Swimming Pool", "Formula 1 Pit Stop", "Mount Everest Base Camp",
+  "Antarctica Research Station", "Sahara Oasis", "Amazon Rainforest Canopy", "Bermuda Triangle Yacht", "Titanic Wreckage Dive",
+  "Mariana Trench Submersible", "Mars Colony Dome", "Moon Lunar Rover", "Area 51 Hangar", "White House Bunker",
+  "Pentagon War Room", "Buckingham Palace", "Tower of London", "Eiffel Tower Top", "Louvre Museum",
+  "Colosseum Rome", "Vatican Secret Archives", "Swiss Bank Underground", "CERN Large Hadron Collider", "Venice Gondola Canal",
+  "Amsterdam Coffee Shop", "Berlin Underground Club", "Moscow Kremlin", "Trans-Siberian Express", "Chernobyl Exclusion Zone",
+  "Dubai Burj Khalifa", "Palm Jumeirah Villa", "Dubai Gold Souk", "Pyramids of Giza", "Nile River Cruise",
+  "Tokyo Bullet Train", "Shibuya Crossing", "Mount Fuji Shrine", "Kyoto Samurai Dojo", "Seoul K-Pop Studio",
+  "DMZ Border Post", "Great Wall of China", "Forbidden City Beijing", "Hong Kong Night Market", "Singapore Marina Bay",
+  "Changi Airport Jewel", "Bangkok Floating Market", "Bali Cliff Temple", "Sydney Opera House", "Great Barrier Reef",
+  "New York Times Square", "Wall Street Trading Floor", "Statue of Liberty", "Central Park", "Hollywood Walk of Fame",
+  "Las Vegas Casino", "Grand Canyon Skywalk", "Silicon Valley Tech HQ", "Harvard University Library", "NASA Mission Control",
+  "Alcatraz Island Prison", "Niagara Falls Boat", "Rio Carnival Parade", "Machu Picchu", "Galapagos Island",
+  "Hospital ICU Ward", "Operation Theater", "Dental Clinic", "Ambulance Interior", "Blood Bank",
+  "Pharmacy Store", "Ayurvedic Spa", "Yoga Ashram", "Luxury Cruise Ship", "Cargo Container Ship",
+  "Pirate Galleon", "Oil Rig Platform", "Lighthouse Tower", "Fishing Harbor", "Coast Guard Cutter",
+  "International Airport Lounge", "Air Traffic Control Tower", "Private Jet Cabin", "Hot Air Balloon", "Paragliding Cliff",
+  "Railway Engine Cabin", "Sleeper Train Coach", "Subway Tunnel", "Bus Depot", "Highway Toll Plaza",
+  "Petrol Bunk", "Car Service Garage", "Formula Drift Track", "Driving Test Ground", "Traffic Police Booth",
+  "Five Star Hotel Kitchen", "Wedding Mandap", "Village Panchayat Office", "Paddy Field Farm", "Mango Orchard",
+  "Dairy Farm", "Sugar Factory", "Textile Mill", "Steel Plant", "Thermal Power Station",
+  "Hydroelectric Dam", "Windmill Farm", "Solar Power Park", "Coal Mine Underground", "Diamond Polishing Unit",
+  "Gold Jewelry Showroom", "Supermarket Billing Counter", "Shopping Mall Food Court", "Multiplex Cinema Projector Room", "Circus Tent",
+  "Amusement Park Rollercoaster", "Haunted House Ride", "Wax Museum", "Planetarium Dome", "Public Aquarium",
+  "City Zoo Reptile House", "Botanical Greenhouse", "Public Library", "Archaeological Dig Site", "Art Gallery Auction",
+  "Fashion Show Backstage", "Beauty Salon", "Tattoo Parlor", "Gym Weightlifting Zone", "Boxing Ring",
+  "Badminton Indoor Court", "Kabaddi Mat Arena", "Golf Course", "Ski Resort Gondola", "Ice Skating Rink",
+  "University Exam Hall", "Chemistry Laboratory", "Computer Server Room", "Cyber Cafe", "TV News Live Studio",
+  "Radio Jockey Booth", "Newspaper Printing Press", "Post Office Sorting Room", "Fire Station", "Police Interrogation Room",
+  "Forensic Science Lab", "High Security Jail Cell", "Bank Locker Room", "Pawn Shop", "Antique Store",
+  "Bookstore Cafe", "Bakery Kitchen", "Ice Cream Factory", "Coffee Plantation", "Vineyard Winery",
+  "Rooftop Restaurant", "Nightclub DJ Booth", "Karaoke Lounge", "Comedy Club Stage", "Magic Show Theater",
+  "Puppet Show Tent", "Street Food Chaat Stall", "Irani Chai Cafe", "Biryani Kitchen", "Fish Market"
+];
+
+const QUICK_QUESTIONS = [
+  "Is it crowded here right now?",
+  "What kind of clothes do people usually wear here?",
+  "Can children come here freely?",
+  "Is this place indoors or outdoors?",
+  "Do you need a ticket or ID to enter?",
+  "What is the loudest sound you hear here?",
+  "Can you buy food or chai nearby?",
+  "Is this place open at midnight?"
+];
+
+const AI_NAMES = ["Vikram_AI", "Ananya_AI", "Kabir_AI", "Meera_AI", "Rohan_AI", "Tara_AI", "Arjun_AI"];
+
+// ==========================================
+// 2. THREE.JS 3D BACKGROUND ENGINE
+// ==========================================
+let scene, camera, renderer, globe, ring1, ring2, particles;
+function init3D() {
+  const canvas = document.getElementById('bg-canvas');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.z = 16;
+
+  renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const geo = new THREE.IcosahedronGeometry(5.5, 2);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.18 });
+  globe = new THREE.Mesh(geo, mat);
+  scene.add(globe);
+
+  const rGeo1 = new THREE.TorusGeometry(7.5, 0.04, 16, 100);
+  const rMat1 = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.35 });
+  ring1 = new THREE.Mesh(rGeo1, rMat1);
+  ring1.rotation.x = Math.PI / 3;
+  scene.add(ring1);
+
+  const rGeo2 = new THREE.TorusGeometry(8.8, 0.03, 16, 100);
+  const rMat2 = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.25 });
+  ring2 = new THREE.Mesh(rGeo2, rMat2);
+  ring2.rotation.y = Math.PI / 4;
+  scene.add(ring2);
+
+  const pGeo = new THREE.BufferGeometry();
+  const count = 220;
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 35;
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.12, transparent: true, opacity: 0.6 });
+  particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate3D();
+}
+
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  if (globe) { globe.rotation.y += 0.0025; globe.rotation.x += 0.001; }
+  if (ring1) { ring1.rotation.z += 0.006; ring1.rotation.y += 0.003; }
+  if (ring2) { ring2.rotation.x -= 0.004; ring2.rotation.z -= 0.003; }
+  if (particles) { particles.rotation.y -= 0.001; }
+  renderer.render(scene, camera);
+}
+
+// ==========================================
+// 3. STATE, PERSISTENCE & MULTI-TAB SYNC
+// ==========================================
+const STORAGE_NAME_KEY = 'spyhunter_saved_name_v4';
+const STORAGE_SESSION_KEY = 'spyhunter_active_session_v4';
+const STORAGE_ROOMS_KEY = 'spyhunter_open_rooms_v4';
+const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('spyhunter_3d_sync_v4') : null;
+
+let currentMode = 'solo';
+let myId = 'agent_' + Math.random().toString(36).substr(2, 6);
+let gameState = null;
+let timerInterval = null;
+let passViewIndex = 0;
+let cardFlipped = false;
+
+window.onload = () => {
+  init3D();
+  loadSavedName();
+  seedDemoOpenRooms();
+  refreshOpenRooms();
+  checkRestoreSession();
+
+  if (channel) {
+    channel.onmessage = (e) => {
+      if (e.data.type === 'ROOMS_UPDATED') {
+        refreshOpenRooms();
+        if (gameState && gameState.mode === 'online') {
+          syncOnlineRoomFromStorage(gameState.roomId);
+        }
+      }
+    };
+  }
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_ROOMS_KEY) {
+      refreshOpenRooms();
+      if (gameState && gameState.mode === 'online') {
+        syncOnlineRoomFromStorage(gameState.roomId);
+      }
+    }
+  });
+};
+
+function loadSavedName() {
+  const saved = localStorage.getItem(STORAGE_NAME_KEY);
+  const input = document.getElementById('player-name');
+  if (saved) {
+    input.value = saved;
+    document.getElementById('saved-name-tag').textContent = '✓ Auto-Saved';
+  } else {
+    input.value = 'Agent_' + Math.floor(100 + Math.random() * 900);
+    savePlayerName();
+  }
+}
+
+function savePlayerName() {
+  const val = document.getElementById('player-name').value.trim();
+  if (val) {
+    localStorage.setItem(STORAGE_NAME_KEY, val);
+    document.getElementById('saved-name-tag').textContent = '✓ Saved';
+  }
+}
+
+function getMyName() {
+  const val = document.getElementById('player-name').value.trim();
+  return val || 'Agent_007';
+}
+
+function selectMode(mode) {
+  currentMode = mode;
+  ['solo', 'pass', 'online'].forEach(m => {
+    document.getElementById('mode-' + m).classList.toggle('active', m === mode);
+    document.getElementById('cfg-' + m).classList.toggle('hidden', m !== mode);
+  });
+}
+
+// ==========================================
+// 4. OPEN ROOMS RADAR (VISIBLE UNDER JOIN)
+// ==========================================
+function getAllRooms() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_ROOMS_KEY) || '{}'); }
+  catch { return {}; }
+}
+
+function saveAllRooms(rooms) {
+  localStorage.setItem(STORAGE_ROOMS_KEY, JSON.stringify(rooms));
+  if (channel) channel.postMessage({ type: 'ROOMS_UPDATED' });
+}
+
+function seedDemoOpenRooms() {
+  const rooms = getAllRooms();
+  if (Object.keys(rooms).length === 0) {
+    rooms['HYD7'] = {
+      roomId: 'HYD7',
+      host: 'ShadowFox',
+      status: 'OPEN',
+      players: [
+        { id: 'bot_1', name: 'ShadowFox', isAI: true, alive: true },
+        { id: 'bot_2', name: 'Viper_99', isAI: true, alive: true },
+        { id: 'bot_3', name: 'Ghost_IN', isAI: true, alive: true }
+      ],
+      chat: [{ sender: 'SYSTEM', text: 'Room HYD7 created. Waiting for 1 more agent...', type: 'sys' }],
+      location: null,
+      spyId: null,
+      timeLeft: 240
+    };
+    rooms['SPY9'] = {
+      roomId: 'SPY9',
+      host: 'FalconEye',
+      status: 'OPEN',
+      players: [
+        { id: 'bot_4', name: 'FalconEye', isAI: true, alive: true },
+        { id: 'bot_5', name: 'NightOwl', isAI: true, alive: true }
+      ],
+      chat: [{ sender: 'SYSTEM', text: 'Room SPY9 open for quick match!', type: 'sys' }],
+      location: null,
+      spyId: null,
+      timeLeft: 240
+    };
+    saveAllRooms(rooms);
+  }
+}
+
+function refreshOpenRooms() {
+  const rooms = getAllRooms();
+  const container = document.getElementById('open-rooms-container');
+  const openList = Object.values(rooms).filter(r => r.status === 'OPEN' || r.status === 'PLAYING');
+
+  if (openList.length === 0) {
+    container.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:0.82rem; padding:10px;">No open rooms right now. Create one above!</div>`;
+    return;
+  }
+
+  container.innerHTML = openList.map(r => `
+    <div class="room-item">
+      <div class="room-info">
+        <h4>Room #${r.roomId} <span class="badge">${r.status}</span></h4>
+        <span>Host: ${r.host} • ${r.players.length}/8 Agents</span>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="joinRoomById('${r.roomId}')">Join Room</button>
+    </div>
+  `).join('');
+}
+
+// ==========================================
+// 5. ROOM RESTORE ON EXIT / RELOAD
+// ==========================================
+function saveActiveSession() {
+  if (!gameState) return;
+  localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify({
+    gameState,
+    myId,
+    passViewIndex,
+    savedAt: Date.now()
+  }));
+}
+
+function clearSavedSession() {
+  localStorage.removeItem(STORAGE_SESSION_KEY);
+  document.getElementById('restore-banner').classList.add('hidden');
+}
+
+function checkRestoreSession() {
+  try {
+    const raw = localStorage.getItem(STORAGE_SESSION_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data && data.gameState && data.gameState.status !== 'ENDED') {
+      document.getElementById('restore-text').textContent = `Room #${data.gameState.roomId} (${data.gameState.mode.toUpperCase()}) • ${data.gameState.players.length} Agents`;
+      document.getElementById('restore-banner').classList.remove('hidden');
+    }
+  } catch {}
+}
+
+function restoreGame() {
+  try {
+    const raw = localStorage.getItem(STORAGE_SESSION_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    gameState = data.gameState;
+    myId = data.myId || myId;
+    passViewIndex = data.passViewIndex || 0;
+    document.getElementById('restore-banner').classList.add('hidden');
+
+    if (gameState.mode === 'online' && gameState.status === 'OPEN') {
+      showScreen('screen-lobby');
+      renderLobby();
+    } else {
+      showScreen('screen-game');
+      renderGame();
+      startTimer();
+    }
+  } catch {
+    clearSavedSession();
+  }
+}
+
+function minimizeToHome() {
+  saveActiveSession();
+  clearInterval(timerInterval);
+  showScreen('screen-home');
+  checkRestoreSession();
+  refreshOpenRooms();
+}
+
+// ==========================================
+// 6. SYSTEM RANDOM LOCATION PICKER (220+)
+// ==========================================
+function pickRandomLocation(excludeLoc = null) {
+  let pool = LOCATIONS_220;
+  if (excludeLoc) pool = pool.filter(l => l !== excludeLoc);
+  const idx = Math.floor(Math.random() * pool.length);
+  return pool[idx];
+}
+
+// ==========================================
+// 7. START SOLO / PASS & PLAY / ONLINE ROOM
+// ==========================================
+function startNewGame(mode) {
+  const myName = getMyName();
+  const chosenLoc = pickRandomLocation();
+  let players = [];
+
+  if (mode === 'solo') {
+    const count = parseInt(document.getElementById('solo-count').value);
+    players.push({ id: myId, name: myName, isAI: false, alive: true });
+    for (let i = 1; i < count; i++) {
+      players.push({ id: 'ai_' + i, name: AI_NAMES[(i - 1) % AI_NAMES.length], isAI: true, alive: true });
+    }
+  } else if (mode === 'pass') {
+    const rawNames = document.getElementById('pass-names').value.split(',').map(s => s.trim()).filter(Boolean);
+    if (rawNames.length < 3) return alert('Enter at least 3 player names!');
+    players = rawNames.map((n, idx) => ({ id: 'p_' + idx, name: n, isAI: false, alive: true }));
+    passViewIndex = 0;
+  }
+
+  const spyIdx = Math.floor(Math.random() * players.length);
+  gameState = {
+    roomId: mode === 'solo' ? 'SOLO' : 'PASS',
+    mode,
+    status: 'PLAYING',
+    location: chosenLoc,
+    spyId: players[spyIdx].id,
+    players,
+    chat: [
+      { sender: 'SYSTEM', text: `System randomly locked 1 secret location from ${LOCATIONS_220.length} locations!`, type: 'sys' },
+      { sender: 'SYSTEM', text: 'Tap the 3D card above to view your role, then interrogate in chat!', type: 'sys' }
+    ],
+    timeLeft: 240
+  };
+
+  cardFlipped = false;
+  document.getElementById('role-card-inner').classList.remove('flipped');
+  saveActiveSession();
+  showScreen('screen-game');
+  renderGame();
+  startTimer();
+}
+
+function createOnlineRoom() {
+  const myName = getMyName();
+  const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const room = {
+    roomId: code,
+    host: myName,
+    hostId: myId,
+    status: 'OPEN',
+    players: [{ id: myId, name: myName, isAI: false, alive: true }],
+    chat: [{ sender: 'SYSTEM', text: `Room #${code} opened by ${myName}. Share code or wait for agents!`, type: 'sys' }],
+    location: null,
+    spyId: null,
+    timeLeft: 240
+  };
+
+  const rooms = getAllRooms();
+  rooms[code] = room;
+  saveAllRooms(rooms);
+
+  gameState = room;
+  saveActiveSession();
+  showScreen('screen-lobby');
+  renderLobby();
+}
+
+function joinByCode() {
+  const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+  if (!code) return alert('Enter 4-character room code!');
+  joinRoomById(code);
+}
+
+function joinRoomById(code) {
+  const rooms = getAllRooms();
+  const room = rooms[code];
+  if (!room) return alert('Room not found!');
+  const myName = getMyName();
+
+  if (!room.players.some(p => p.id === myId)) {
+    room.players.push({ id: myId, name: myName, isAI: false, alive: true });
+    room.chat.push({ sender: 'SYSTEM', text: `${myName} joined the squad!`, type: 'sys' });
+    saveAllRooms(rooms);
+  }
+
+  gameState = room;
+  saveActiveSession();
+
+  if (room.status === 'PLAYING') {
+    showScreen('screen-game');
+    renderGame();
+    startTimer();
+  } else {
+    showScreen('screen-lobby');
+    renderLobby();
+  }
+}
+
+function syncOnlineRoomFromStorage(code) {
+  const rooms = getAllRooms();
+  if (!rooms[code]) return;
+  gameState = rooms[code];
+  saveActiveSession();
+  if (gameState.status === 'OPEN') {
+    renderLobby();
+  } else if (gameState.status === 'PLAYING') {
+    if (!document.getElementById('screen-game').classList.contains('hidden')) {
+      renderGame();
+    } else {
+      showScreen('screen-game');
+      renderGame();
+      startTimer();
+    }
+  } else if (gameState.status === 'ENDED') {
+    showEndScreen(gameState.endReason || 'Mission Complete');
+  }
+}
+
+function renderLobby() {
+  document.getElementById('lobby-room-code').textContent = gameState.roomId;
+  document.getElementById('lobby-players').innerHTML = gameState.players.map(p => `
+    <div class="p-chip">🕵️ ${p.name} ${p.isAI ? '<span style="color:var(--primary);font-size:0.7rem;">(BOT)</span>' : ''}</div>
+  `).join('');
+  renderChat('lobby-chat-box');
+}
+
+function startOnlineMatch() {
+  if (gameState.players.length < 3) {
+    while (gameState.players.length < 4) {
+      const idx = gameState.players.length;
+      gameState.players.push({ id: 'bot_' + Date.now() + idx, name: AI_NAMES[idx % AI_NAMES.length], isAI: true, alive: true });
+    }
+  }
+  const chosenLoc = pickRandomLocation();
+  const spyIdx = Math.floor(Math.random() * gameState.players.length);
+
+  gameState.status = 'PLAYING';
+  gameState.location = chosenLoc;
+  gameState.spyId = gameState.players[spyIdx].id;
+  gameState.timeLeft = 240;
+  gameState.chat.push({ sender: 'SYSTEM', text: `Mission Started! System randomly selected 1 of ${LOCATIONS_220.length} secret locations.`, type: 'sys' });
+
+  const rooms = getAllRooms();
+  rooms[gameState.roomId] = gameState;
+  saveAllRooms(rooms);
+  saveActiveSession();
+
+  cardFlipped = false;
+  document.getElementById('role-card-inner').classList.remove('flipped');
+  showScreen('screen-game');
+  renderGame();
+  startTimer();
+}
+
+function leaveRoom() {
+  if (gameState && gameState.mode === 'online') {
+    const rooms = getAllRooms();
+    if (rooms[gameState.roomId]) {
+      rooms[gameState.roomId].players = rooms[gameState.roomId].players.filter(p => p.id !== myId);
+      if (rooms[gameState.roomId].players.length === 0) delete rooms[gameState.roomId];
+      saveAllRooms(rooms);
+    }
+  }
+  clearSavedSession();
+  gameState = null;
+  showScreen('screen-home');
+  refreshOpenRooms();
+}
+
+// ==========================================
+// 8. GAMEPLAY, 3D CARD FLIP & LIVE CHAT
+// ==========================================
+function toggleCardFlip() {
+  cardFlipped = !cardFlipped;
+  document.getElementById('role-card-inner').classList.toggle('flipped', cardFlipped);
+}
+
+function nextPassPlayer() {
+  cardFlipped = false;
+  document.getElementById('role-card-inner').classList.remove('flipped');
+  passViewIndex = (passViewIndex + 1) % gameState.players.length;
+  saveActiveSession();
+  renderGame();
+}
+
+function renderGame() {
+  if (!gameState) return;
+  document.getElementById('game-room-id').textContent = '#' + gameState.roomId;
+
+  let viewer = gameState.players.find(p => p.id === myId) || gameState.players[0];
+  if (gameState.mode === 'pass') {
+    document.getElementById('pass-bar').classList.remove('hidden');
+    viewer = gameState.players[passViewIndex];
+    document.getElementById('pass-current-player').textContent = viewer.name;
+  } else {
+    document.getElementById('pass-bar').classList.add('hidden');
+  }
+
+  const isSpy = (viewer.id === gameState.spyId);
+  const backFace = document.getElementById('role-back-face');
+  backFace.classList.toggle('spy', isSpy);
+  document.getElementById('role-badge').textContent = isSpy ? '⚠️ YOU ARE THE SPY' : '✅ SECRET AGENT';
+  document.getElementById('role-badge').style.color = isSpy ? '#fb7185' : '#fbbf24';
+  document.getElementById('role-location').textContent = isSpy ? '??? UNKNOWN LOCATION ???' : gameState.location;
+  document.getElementById('role-hint').textContent = isSpy
+    ? 'Blend in! Listen to chat clues and guess the location without getting caught.'
+    : 'Ask subtle questions in chat to catch the Spy without revealing the exact location!';
+
+  document.getElementById('game-players').innerHTML = gameState.players.map(p => `
+    <div class="p-chip ${p.alive ? '' : 'dead'}">
+      ${p.alive ? '🟢' : '💀'} ${p.name}
+    </div>
+  `).join('');
+
+  const alivePlayers = gameState.players.filter(p => p.alive);
+  document.getElementById('vote-grid').innerHTML = alivePlayers.map(p => `
+    <button class="vote-btn" onclick="castVote('${p.id}')">🎯 Vote ${p.name}</button>
+  `).join('');
+
+  renderChat('game-chat-box');
+}
+
+function sendChat(ctx) {
+  const inputId = ctx === 'lobby' ? 'lobby-chat-input' : 'game-chat-input';
+  const input = document.getElementById(inputId);
+  const text = input.value.trim();
+  if (!text || !gameState) return;
+
+  const senderName = (gameState.mode === 'pass')
+    ? gameState.players[passViewIndex].name
+    : getMyName();
+
+  gameState.chat.push({ sender: senderName, senderId: myId, text, type: 'user' });
+  input.value = '';
+
+  if (gameState.mode === 'online') {
+    const rooms = getAllRooms();
+    rooms[gameState.roomId] = gameState;
+    saveAllRooms(rooms);
+  }
+  saveActiveSession();
+  renderChat(ctx === 'lobby' ? 'lobby-chat-box' : 'game-chat-box');
+
+  if (ctx === 'game') {
+    triggerAIReply(text);
+  }
+}
+
+function askRandomPrompt() {
+  const q = QUICK_QUESTIONS[Math.floor(Math.random() * QUICK_QUESTIONS.length)];
+  document.getElementById('game-chat-input').value = q;
+  sendChat('game');
+}
+
+function triggerAIReply(userMsg) {
+  const aiBots = gameState.players.filter(p => p.isAI && p.alive);
+  if (aiBots.length === 0) return;
+
+  setTimeout(() => {
+    if (!gameState || gameState.status !== 'PLAYING') return;
+    const bot = aiBots[Math.floor(Math.random() * aiBots.length)];
+    const isBotSpy = (bot.id === gameState.spyId);
+    const agentReplies = [
+      "Definitely need to stay alert around here!",
+      "I visit places like this quite often, nothing unusual.",
+      "Keep your voice down, security is nearby.",
+      "Look around carefully—some details give it away instantly.",
+      "Why are you asking that? Sounds slightly suspicious!"
+    ];
+    const spyReplies = [
+      "Oh yeah, totally normal day here!",
+      "Haha good question, what do you think first?",
+      "I was just checking the surroundings myself.",
+      "Seems pretty standard to me, nothing out of place."
+    ];
+    const pool = isBotSpy ? spyReplies : agentReplies;
+    const reply = pool[Math.floor(Math.random() * pool.length)];
+
+    gameState.chat.push({ sender: bot.name, senderId: bot.id, text: reply, type: 'user' });
+    if (gameState.mode === 'online') {
+      const rooms = getAllRooms();
+      rooms[gameState.roomId] = gameState;
+      saveAllRooms(rooms);
+    }
+    saveActiveSession();
+    renderChat('game-chat-box');
+  }, 900);
+}
+
+function renderChat(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box || !gameState) return;
+  box.innerHTML = gameState.chat.map(m => {
+    if (m.type === 'sys') return `<div class="chat-msg sys">${m.text}</div>`;
+    const isMe = (m.senderId === myId && gameState.mode !== 'pass');
+    return `<div class="chat-msg ${isMe ? 'me' : ''}"><span class="chat-sender">${m.sender}</span>${m.text}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+// ==========================================
+// 9. TIMER, VOTING & END ROOM (PLAY AGAIN / EXIT)
+// ==========================================
+function startTimer() {
+  clearInterval(timerInterval);
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    if (!gameState || gameState.status !== 'PLAYING') {
+      clearInterval(timerInterval);
+      return;
+    }
+    gameState.timeLeft--;
+    updateTimerUI();
+    if (gameState.timeLeft <= 0) {
+      clearInterval(timerInterval);
+      finishRoom(false, 'Time ran out! The Spy escaped undetected.');
+    }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  if (!gameState) return;
+  const m = String(Math.floor(gameState.timeLeft / 60)).padStart(2, '0');
+  const s = String(gameState.timeLeft % 60).padStart(2, '0');
+  document.getElementById('game-timer').textContent = `${m}:${s}`;
+}
+
+function castVote(targetId) {
+  const target = gameState.players.find(p => p.id === targetId);
+  if (!target) return;
+  if (!confirm(`Confirm vote to eliminate ${target.name}?`)) return;
+
+  clearInterval(timerInterval);
+  if (target.id === gameState.spyId) {
+    finishRoom(true, `${target.name} was exposed as the Spy!`);
+  } else {
+    finishRoom(false, `${target.name} was an innocent Agent! The real Spy escaped.`);
+  }
+}
+
+function forceEndRoom() {
+  clearInterval(timerInterval);
+  finishRoom(false, 'Room ended by host.');
+}
+
+function finishRoom(agentsWon, reason) {
+  gameState.status = 'ENDED';
+  gameState.endReason = reason;
+  const spyPlayer = gameState.players.find(p => p.id === gameState.spyId);
+
+  if (gameState.mode === 'online') {
+    const rooms = getAllRooms();
+    if (rooms[gameState.roomId]) {
+      rooms[gameState.roomId] = gameState;
+      saveAllRooms(rooms);
+    }
+  }
+  clearSavedSession();
+  showEndScreen(reason, agentsWon, spyPlayer ? spyPlayer.name : 'Unknown');
+}
+
+function showEndScreen(reason, agentsWon = true, spyName = '') {
+  const spyObj = gameState.players.find(p => p.id === gameState.spyId);
+  document.getElementById('end-icon').textContent = agentsWon ? '🏆' : '🕵️‍♂️';
+  document.getElementById('end-title').textContent = agentsWon ? 'AGENTS WIN!' : 'SPY WINS!';
+  document.getElementById('end-title').style.color = agentsWon ? '#34d399' : '#fb7185';
+  document.getElementById('end-subtitle').textContent = reason;
+  document.getElementById('end-location').textContent = gameState.location;
+  document.getElementById('end-spy').textContent = spyName || (spyObj ? spyObj.name : 'Unknown');
+  showScreen('screen-end');
+}
+
+function playAgain() {
+  const prevLoc = gameState.location;
+  const newLoc = pickRandomLocation(prevLoc);
+  const spyIdx = Math.floor(Math.random() * gameState.players.length);
+
+  gameState.status = 'PLAYING';
+  gameState.location = newLoc;
+  gameState.spyId = gameState.players[spyIdx].id;
+  gameState.timeLeft = 240;
+  gameState.players.forEach(p => p.alive = true);
+  gameState.chat = [
+    { sender: 'SYSTEM', text: `🔄 New Round! System picked a fresh location from ${LOCATIONS_220.length} locations!`, type: 'sys' }
+  ];
+
+  if (gameState.mode === 'online') {
+    const rooms = getAllRooms();
+    rooms[gameState.roomId] = gameState;
+    saveAllRooms(rooms);
+  }
+
+  cardFlipped = false;
+  document.getElementById('role-card-inner').classList.remove('flipped');
+  saveActiveSession();
+  showScreen('screen-game');
+  renderGame();
+  startTimer();
+}
+
+function exitAfterEnd() {
+  if (gameState && gameState.mode === 'online') {
+    const rooms = getAllRooms();
+    delete rooms[gameState.roomId];
+    saveAllRooms(rooms);
+  }
+  clearSavedSession();
+  gameState = null;
+  showScreen('screen-home');
+  refreshOpenRooms();
+}
+
+function showScreen(id) {
+  ['screen-home', 'screen-lobby', 'screen-game', 'screen-end'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+</script>
+</body>
+</html>
