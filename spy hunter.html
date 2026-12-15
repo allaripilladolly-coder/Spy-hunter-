@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SPY HUNTER 3D — PRO</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg: #060a13;
+    --card: rgba(15, 23, 42, 0.86);
+    --border: rgba(56, 189, 248, 0.25);
+    --primary: #38bdf8;
+    --accent: #f43f5e;
+    --gold: #fbbf24;
+    --green: #10b981;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  body { background: var(--bg); color: var(--text); overflow-x: hidden; min-height: 100vh; }
+  #bg-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+  .app { position: relative; z-index: 1; max-width: 560px; margin: 0 auto; padding: 14px; min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* Top HUD: Coins + Sound Slider */
+  .top-hud { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 16px; padding: 10px 14px; margin-bottom: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+  .coin-box { display: flex; align-items: center; gap: 7px; background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.45); padding: 6px 12px; border-radius: 99px; color: var(--gold); font-weight: 900; font-size: 0.92rem; }
+  .sound-box { display: flex; align-items: center; gap: 7px; font-size: 0.78rem; color: var(--muted); flex: 1; max-width: 190px; }
+  .sound-box input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; height: 6px; padding: 0; background: rgba(148,163,184,0.25); border: none; border-radius: 99px; }
+
+  .header { text-align: center; padding: 6px 0 14px; }
+  .header h1 { font-size: 1.95rem; font-weight: 900; letter-spacing: 3px; background: linear-gradient(90deg, #38bdf8, #fbbf24, #f43f5e); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { font-size: 0.78rem; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+
+  .card { background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.5); }
+  .title-sm { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 1.4px; color: var(--primary); font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+  input, select { width: 100%; background: rgba(2, 6, 23, 0.85); border: 1px solid rgba(148, 163, 184, 0.3); color: #fff; padding: 11px 13px; border-radius: 12px; font-size: 0.92rem; outline: none; transition: 0.2s; }
+  input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+
+  .btn { width: 100%; padding: 12px; border: none; border-radius: 12px; font-weight: 700; font-size: 0.92rem; cursor: pointer; transition: transform 0.14s, box-shadow 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #04101d; box-shadow: 0 4px 14px rgba(56,189,248,0.35); }
+  .btn-accent { background: linear-gradient(135deg, #e11d48, #fb7185); color: #fff; box-shadow: 0 4px 14px rgba(244,63,94,0.35); }
+  .btn-gold { background: linear-gradient(135deg, #d97706, #fbbf24); color: #1a1000; box-shadow: 0 4px 14px rgba(251,191,36,0.35); }
+  .btn-green { background: linear-gradient(135deg, #059669, #10b981); color: #021a11; }
+  .btn-outline { background: rgba(30, 41, 59, 0.75); border: 1px solid var(--border); color: var(--text); }
+  .btn-sm { padding: 8px 12px; font-size: 0.8rem; border-radius: 9px; width: auto; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* Spin Wheel 3D Stage */
+  .wheel-wrap { display: flex; flex-direction: column; align-items: center; padding: 8px 0 4px; perspective: 900px; }
+  .wheel-pointer { width: 0; height: 0; border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 24px solid var(--gold); filter: drop-shadow(0 3px 8px rgba(251,191,36,0.6)); z-index: 3; margin-bottom: -8px; }
+  .wheel-3d-tilt { transform: rotateX(16deg); transform-style: preserve-3d; transition: transform 0.3s ease; }
+  #wheel-canvas { width: 250px; height: 250px; border-radius: 50%; box-shadow: 0 14px 35px rgba(0,0,0,0.7), 0 0 22px rgba(56,189,248,0.25); border: 4px solid rgba(251,191,36,0.65); }
+
+  /* Open Rooms */
+  .room-item { display: flex; justify-content: space-between; align-items: center; background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(56,189,248,0.22); padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; }
+  .room-info h4 { font-size: 0.9rem; color: #fff; }
+  .room-info span { font-size: 0.74rem; color: var(--muted); }
+  .badge { padding: 2px 8px; border-radius: 99px; font-size: 0.68rem; font-weight: 700; background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.35); margin-left: 4px; }
+
+  /* 3D Role Card */
+  .role-card-wrap { perspective: 1000px; height: 185px; margin: 12px 0; cursor: pointer; }
+  .role-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.65s cubic-bezier(0.4, 0.2, 0.2, 1); transform-style: preserve-3d; }
+  .role-card-inner.flipped { transform: rotateY(180deg); }
+  .role-front, .role-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; text-align: center; border: 2px solid var(--primary); }
+  .role-front { background: linear-gradient(145deg, #0f172a, #1e293b); }
+  .role-back { background: linear-gradient(145deg, #091e2c, #0f172a); transform: rotateY(180deg); border-color: var(--gold); }
+  .role-back.spy { background: linear-gradient(145deg, #2b0912, #1a060c); border-color: var(--accent); }
+
+  .player-list { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+  .p-chip { background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(148,163,184,0.25); padding: 6px 11px; border-radius: 99px; font-size: 0.8rem; }
+
+  /* Chat */
+  .chat-box { height: 175px; overflow-y: auto; background: rgba(2, 6, 23, 0.78); border: 1px solid rgba(148,163,184,0.2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .chat-msg { font-size: 0.82rem; padding: 6px 10px; border-radius: 10px; background: rgba(30, 41, 59, 0.75); max-width: 88%; align-self: flex-start; word-wrap: break-word; }
+  .chat-msg.me { background: rgba(2, 132, 199, 0.35); border: 1px solid rgba(56,189,248,0.3); align-self: flex-end; }
+  .chat-msg.sys { background: rgba(251, 191, 36, 0.12); color: var(--gold); font-size: 0.75rem; align-self: center; text-align: center; border: 1px dashed rgba(251,191,36,0.3); }
+  .chat-sender { font-size: 0.68rem; font-weight: 700; color: var(--primary); display: block; margin-bottom: 2px; }
+  .chat-input-row { display: flex; gap: 6px; }
+
+  .vote-btn { background: rgba(30, 41, 59, 0.85); border: 1px solid var(--border); color: #fff; padding: 10px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.84rem; transition: 0.2s; }
+  .vote-btn:hover { border-color: var(--accent); background: rgba(244,63,94,0.22); }
+
+  .hidden { display: none !important; }
+  .timer-pill { background: rgba(244,63,94,0.2); border: 1px solid var(--accent); color: #fda4af; padding: 4px 11px; border-radius: 99px; font-weight: 800; font-size: 0.84rem; }
+  .restore-banner { background: linear-gradient(90deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22)); border: 1px solid var(--green); border-radius: 14px; padding: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="app">
+  <!-- TOP HUD: COINS + SOUND ADJUSTMENT -->
+  <div class="top-hud">
+    <div class="coin-box">
+      <span>🪙</span>
+      <span id="hud-coins">5,000</span>
+    </div>
+    <div class="sound-box">
+      <button id="mute-btn" onclick="toggleMute()" style="background:none;border:none;color:#fff;font-size:1.05rem;cursor:pointer;">🔊</button>
+      <input type="range" id="volume-slider" min="0" max="100" value="65" oninput="setVolume(this.value)">
+      <span id="vol-label" style="min-width:32px;text-align:right;font-weight:700;color:var(--primary);">65%</span>
+    </div>
+  </div>
+
+  <div class="header">
+    <h1>SPY HUNTER 3D</h1>
+    <p>3D ARENA • SPIN WHEEL (500–20,000) • 220+ LOCATIONS</p>
+  </div>
+
+  <!-- RESTORE ROOM BANNER -->
+  <div id="restore-banner" class="restore-banner hidden">
+    <div>
+      <div style="font-weight:800; font-size:0.86rem; color:#34d399;">⚡ Active Room Found!</div>
+      <div id="restore-text" style="font-size:0.74rem; color:#cbd5e1;">Room #XXXX</div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn btn-green btn-sm" onclick="restoreRoom()">Restore</button>
+      <button class="btn btn-outline btn-sm" onclick="clearSavedSession()">✕</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: HOME -->
+  <div id="screen-home">
+    <!-- Custom Name + Save -->
+    <div class="card">
+      <div class="title-sm">
+        <span>🕵️ Agent Name (Saveable)</span>
+        <span id="name-status" style="color:var(--green);font-size:0.7rem;">✓ Saved</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="player-name" placeholder="Type your custom name..." maxlength="18" onkeydown="if(event.key==='Enter') saveCustomName()">
+        <button class="btn btn-green btn-sm" onclick="saveCustomName()">Save Name</button>
+      </div>
+    </div>
+
+    <!-- 3D Spin Wheel (500 to 20,000 Coins) -->
+    <div class="card">
+      <div class="title-sm">
+        <span>🎡 3D Coin Spin Wheel</span>
+        <span style="color:var(--gold);font-size:0.72rem;">500 – 20,000 COINS</span>
+      </div>
+      <div class="wheel-wrap">
+        <div class="wheel-pointer"></div>
+        <div class="wheel-3d-tilt">
+          <canvas id="wheel-canvas" width="250" height="250"></canvas>
+        </div>
+        <div id="spin-result" style="margin-top:10px;font-size:0.86rem;font-weight:700;color:var(--gold);min-height:20px;">Tap Spin to win 500 – 20,000 coins!</div>
+      </div>
+      <button class="btn btn-gold" id="btn-spin" onclick="spinWheel()" style="margin-top:8px;">✨ SPIN WHEEL</button>
+    </div>
+
+    <!-- Solo & Online Room Controls -->
+    <div class="card">
+      <div class="title-sm">🎮 Solo & Online Room</div>
+
+      <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid rgba(148,163,184,0.18);">
+        <label style="font-size:0.78rem;color:var(--muted);display:block;margin-bottom:6px;">Solo Mission Agents:</label>
+        <div style="display:flex;gap:8px;">
+          <select id="solo-count">
+            <option value="4">4 Players (1 Spy)</option>
+            <option value="5" selected>5 Players (1 Spy)</option>
+            <option value="6">6 Players (1 Spy)</option>
+            <option value="8">8 Players (2 Spies)</option>
+          </select>
+          <button class="btn btn-primary btn-sm" style="white-space:nowrap;" onclick="startSoloGame()">🤖 Solo Play</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:8px;">
+        <button class="btn btn-accent" onclick="createOnlineRoom()">➕ Create Online Room</button>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="join-code-input" placeholder="Room Code" maxlength="4" style="text-align:center;text-transform:uppercase;">
+          <button class="btn btn-primary btn-sm" onclick="joinByCode()">Join</button>
+        </div>
+      </div>
+      <div style="font-size:0.73rem;color:var(--muted);text-align:center;">Open another tab/device with same file to test live rooms & chat!</div>
+    </div>
+
+    <!-- OPEN ROOMS UNDER JOIN ROOM -->
+    <div class="card">
+      <div class="title-sm">
+        <span>📡 Open Rooms (Join Room List)</span>
+        <button class="btn btn-outline btn-sm" onclick="refreshOpenRooms()" style="padding:4px 8px;font-size:0.7rem;">↻ Refresh</button>
+      </div>
+      <div id="open-rooms-container"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: ONLINE ROOM LOBBY -->
+  <div id="screen-lobby" class="hidden">
+    <div class="card">
+      <div class="title-sm">
+        <span>🛰️ Room Code: <strong id="lobby-code" style="color:var(--gold);font-size:1.1rem;">----</strong></span>
+        <span class="badge" id="lobby-status">OPEN</span>
+      </div>
+      <p style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;">System randomly selects 1 secret location from <strong>220+ locations</strong>.</p>
+      <div class="player-list" id="lobby-players"></div>
+      <div class="grid-2" style="margin-top:14px;">
+        <button class="btn btn-green" onclick="startOnlineMatch()">▶️ Start Match</button>
+        <button class="btn btn-outline" onclick="exitRoomToHome()">🚪 Exit Room</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title-sm">💬 Live Squad Chat</div>
+      <div class="chat-box" id="lobby-chat-box"></div>
+      <div class="chat-input-row">
+        <input type="text" id="lobby-chat-input" placeholder="Type message..." onkeydown="if(event.key==='Enter') sendChat('lobby')">
+        <button class="btn btn-primary btn-sm" onclick="sendChat('lobby')">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: ACTIVE 3D GAMEPLAY -->
+  <div id="screen-game" class="hidden">
+    <div class="card" style="padding:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <span style="font-size:0.72rem;color:var(--muted);">ROOM CODE: <strong id="game-code" style="color:var(--gold);">SOLO</strong></span>
+          <div style="font-size:0.8rem;font-weight:700;color:var(--primary);">🎲 220+ System Random Locations</div>
+        </div>
+        <div class="timer-pill" id="game-timer">04:00</div>
+      </div>
+
+      <!-- 3D Flip Role Card -->
+      <div class="role-card-wrap" onclick="toggleCardFlip()">
+        <div class="role-card-inner" id="role-card-inner">
+          <div class="role-front">
+            <div style="font-size:2.3rem;margin-bottom:6px;">🕶️</div>
+            <div style="font-weight:800;font-size:1rem;letter-spacing:1px;">TAP TO REVEAL ROLE & LOCATION</div>
+            <div style="font-size:0.74rem;color:var(--muted);margin-top:4px;">Tap again to hide</div>
+          </div>
+          <div class="role-back" id="role-back-face">
+            <div id="role-badge" style="font-size:0.74rem;font-weight:800;letter-spacing:2px;margin-bottom:4px;">AGENT</div>
+            <div id="role-location" style="font-size:1.4rem;font-weight:900;color:#fff;margin-bottom:6px;">LOCATION</div>
+            <div id="role-hint" style="font-size:0.78rem;color:#cbd5e1;">Ask clever questions in chat!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="title-sm"><span>👥 Players in Room</span></div>
+      <div class="player-list" id="game-players"></div>
+    </div>
+
+    <!-- LIVE CHAT -->
+    <div class="card" style="padding:14px;">
+      <div class="title-sm">
+        <span>💬 Live Chat</span>
+        <button class="btn btn-outline btn-sm" onclick="askQuickQuestion()" style="padding:3px 8px;font-size:0.7rem;">💡 Quick Q</button>
+      </div>
+      <div class="chat-box" id="game-chat-box"></div>
+      <div class="chat-input-row">
+        <input type="text" id="game-chat-input" placeholder="Chat with players..." onkeydown="if(event.key==='Enter') sendChat('game')">
+        <button class="btn btn-primary btn-sm" onclick="sendChat('game')">Send</button>
+      </div>
+    </div>
+
+    <!-- VOTE & EXIT -->
+    <div class="card" style="padding:14px;">
+      <div class="title-sm">🎯 Vote Out Spy</div>
+      <div class="grid-2" id="vote-grid" style="margin-bottom:10px;"></div>
+      <div class="grid-2">
+        <button class="btn btn-outline btn-sm" onclick="stepOutToHome()">↩️ Step Out (Restore)</button>
+        <button class="btn btn-accent btn-sm" onclick="endGameNow()">🛑 End Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: GAME ENDED (PLAY AGAIN WITH SAME CODE / EXIT) -->
+  <div id="screen-end" class="hidden">
+    <div class="card" style="text-align:center;padding:24px 16px;">
+      <div id="end-icon" style="font-size:3.2rem;margin-bottom:6px;">🏆</div>
+      <h2 id="end-title" style="font-size:1.55rem;font-weight:900;margin-bottom:6px;">GAME OVER</h2>
+      <p id="end-subtitle" style="color:var(--muted);font-size:0.88rem;margin-bottom:14px;">-</p>
+
+      <div style="background:rgba(2,6,23,0.75);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:16px;text-align:left;">
+        <div style="font-size:0.76rem;color:var(--muted);">📍 System Location:</div>
+        <div id="end-location" style="font-size:1.1rem;font-weight:800;color:var(--gold);margin-bottom:6px;">-</div>
+        <div style="font-size:0.76rem;color:var(--muted);">🕵️ Spy:</div>
+        <div id="end-spy" style="font-size:1rem;font-weight:800;color:var(--accent);margin-bottom:6px;">-</div>
+        <div style="font-size:0.76rem;color:var(--muted);">🔑 Room Code:</div>
+        <div id="end-code" style="font-size:0.95rem;font-weight:800;color:var(--primary);">-</div>
+      </div>
+
+      <div class="grid-2">
+        <button class="btn btn-green" onclick="playAgainSameCode()">🔄 Play Again (Same Code)</button>
+        <button class="btn btn-accent" onclick="exitFromEnd()">🚪 Exit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. 220+ LOCATIONS POOL
+// ==========================================
+const LOCATIONS_220 = [
+  "International Space Station", "Submarine Nuclear Deck", "Taj Mahal", "Tirupati Temple", "Ramoji Film City",
+  "Charminar Bazaar", "Golconda Fort", "Hyderabad Metro Station", "Shamshabad Airport", "Hussain Sagar Boat",
+  "Marina Beach Chennai", "Gateway of India", "Marine Drive Mumbai", "Howrah Bridge", "Victoria Memorial",
+  "Red Fort Delhi", "India Gate", "Qutub Minar", "Lotus Temple", "Jaipur Hawa Mahal",
+  "Thar Desert Camel Camp", "Goa Beach Shack", "Dudhsagar Waterfalls", "Ooty Botanical Garden", "Munnar Tea Estate",
+  "Kochi Naval Shipyard", "Varanasi Ganga Ghat", "Rishikesh River Rafting", "Manali Snow Resort", "Leh Ladakh Army Base",
+  "Siachen Glacier Outpost", "Andaman Cellular Jail", "Lakshadweep Coral Reef", "Sundarbans Mangrove", "Kaziranga Safari",
+  "ISRO Sriharikota Launchpad", "DRDO Secret Lab", "Parliament House", "Supreme Court Chamber", "Reserve Bank Vault",
+  "Mumbai Stock Exchange", "Dharavi Recycling Hub", "Bollywood Film Set", "Tollywood Recording Studio", "IPL Cricket Stadium",
+  "Wankhede Dressing Room", "Chess World Championship Hall", "Olympic Swimming Pool", "Formula 1 Pit Stop", "Mount Everest Base Camp",
+  "Antarctica Research Station", "Sahara Oasis", "Amazon Rainforest Canopy", "Bermuda Triangle Yacht", "Titanic Wreckage Dive",
+  "Mariana Trench Submersible", "Mars Colony Dome", "Moon Lunar Rover", "Area 51 Hangar", "White House Bunker",
+  "Pentagon War Room", "Buckingham Palace", "Tower of London", "Eiffel Tower Top", "Louvre Museum",
+  "Colosseum Rome", "Vatican Secret Archives", "Swiss Bank Underground", "CERN Large Hadron Collider", "Venice Gondola Canal",
+  "Amsterdam Coffee Shop", "Berlin Underground Club", "Moscow Kremlin", "Trans-Siberian Express", "Chernobyl Exclusion Zone",
+  "Dubai Burj Khalifa", "Palm Jumeirah Villa", "Dubai Gold Souk", "Pyramids of Giza", "Nile River Cruise",
+  "Tokyo Bullet Train", "Shibuya Crossing", "Mount Fuji Shrine", "Kyoto Samurai Dojo", "Seoul K-Pop Studio",
+  "DMZ Border Post", "Great Wall of China", "Forbidden City Beijing", "Hong Kong Night Market", "Singapore Marina Bay",
+  "Changi Airport Jewel", "Bangkok Floating Market", "Bali Cliff Temple", "Sydney Opera House", "Great Barrier Reef",
+  "New York Times Square", "Wall Street Trading Floor", "Statue of Liberty", "Central Park", "Hollywood Walk of Fame",
+  "Las Vegas Casino", "Grand Canyon Skywalk", "Silicon Valley Tech HQ", "Harvard University Library", "NASA Mission Control",
+  "Alcatraz Island Prison", "Niagara Falls Boat", "Rio Carnival Parade", "Machu Picchu", "Galapagos Island",
+  "Hospital ICU Ward", "Operation Theater", "Dental Clinic", "Ambulance Interior", "Blood Bank",
+  "Pharmacy Store", "Ayurvedic Spa", "Yoga Ashram", "Luxury Cruise Ship", "Cargo Container Ship",
+  "Pirate Galleon", "Oil Rig Platform", "Lighthouse Tower", "Fishing Harbor", "Coast Guard Cutter",
+  "International Airport Lounge", "Air Traffic Control Tower", "Private Jet Cabin", "Hot Air Balloon", "Paragliding Cliff",
+  "Railway Engine Cabin", "Sleeper Train Coach", "Subway Tunnel", "Bus Depot", "Highway Toll Plaza",
+  "Petrol Bunk", "Car Service Garage", "Formula Drift Track", "Driving Test Ground", "Traffic Police Booth",
+  "Five Star Hotel Kitchen", "Wedding Mandap", "Village Panchayat Office", "Paddy Field Farm", "Mango Orchard",
+  "Dairy Farm", "Sugar Factory", "Textile Mill", "Steel Plant", "Thermal Power Station",
+  "Hydroelectric Dam", "Windmill Farm", "Solar Power Park", "Coal Mine Underground", "Diamond Polishing Unit",
+  "Gold Jewelry Showroom", "Supermarket Billing Counter", "Shopping Mall Food Court", "Multiplex Cinema Projector Room", "Circus Tent",
+  "Amusement Park Rollercoaster", "Haunted House Ride", "Wax Museum", "Planetarium Dome", "Public Aquarium",
+  "City Zoo Reptile House", "Botanical Greenhouse", "Public Library", "Archaeological Dig Site", "Art Gallery Auction",
+  "Fashion Show Backstage", "Beauty Salon", "Tattoo Parlor", "Gym Weightlifting Zone", "Boxing Ring",
+  "Badminton Indoor Court", "Kabaddi Mat Arena", "Golf Course", "Ski Resort Gondola", "Ice Skating Rink",
+  "University Exam Hall", "Chemistry Laboratory", "Computer Server Room", "Cyber Cafe", "TV News Live Studio",
+  "Radio Jockey Booth", "Newspaper Printing Press", "Post Office Sorting Room", "Fire Station", "Police Interrogation Room",
+  "Forensic Science Lab", "High Security Jail Cell", "Bank Locker Room", "Pawn Shop", "Antique Store",
+  "Bookstore Cafe", "Bakery Kitchen", "Ice Cream Factory", "Coffee Plantation", "Vineyard Winery",
+  "Rooftop Restaurant", "Nightclub DJ Booth", "Karaoke Lounge", "Comedy Club Stage", "Magic Show Theater",
+  "Puppet Show Tent", "Street Food Chaat Stall", "Irani Chai Cafe", "Biryani Kitchen", "Fish Market"
+];
+
+const AI_NAMES = ["Vikram_AI", "Ananya_AI", "Kabir_AI", "Meera_AI", "Rohan_AI", "Tara_AI", "Arjun_AI"];
+const QUICK_Q = [
+  "Is this place indoors or outdoors?",
+  "Is it crowded right now?",
+  "Do people need a ticket here?",
+  "What sounds do you hear around you?"
+];
+
+// ==========================================
+// 2. SOUND ENGINE (WEB AUDIO + SLIDER)
+// ==========================================
+let audioCtx = null;
+let volumeLevel = 0.65;
+let isMuted = false;
+
+function playTone(freq = 520, duration = 0.12, type = 'sine') {
+  if (isMuted || volumeLevel <= 0.01) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = Math.min(0.25, volumeLevel * 0.25);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {}
+}
+
+function setVolume(val) {
+  volumeLevel = Number(val) / 100;
+  document.getElementById('vol-label').textContent = val + '%';
+  if (volumeLevel > 0 && isMuted) {
+    isMuted = false;
+    document.getElementById('mute-btn').textContent = '🔊';
+  }
+  localStorage.setItem('spyhunter_vol_v5', String(val));
+  playTone(600, 0.06, 'triangle');
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  document.getElementById('mute-btn').textContent = isMuted ? '🔇' : '🔊';
+  if (!isMuted) playTone(660, 0.08, 'sine');
+}
+
+// ==========================================
+// 3. THREE.JS 3D BACKGROUND
+// ==========================================
+let scene, camera, renderer, globe, ring1, ring2, particles;
+function init3D() {
+  const canvas = document.getElementById('bg-canvas');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.z = 16;
+
+  renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  globe = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(5.5, 2),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.18 })
+  );
+  scene.add(globe);
+
+  ring1 = new THREE.Mesh(
+    new THREE.TorusGeometry(7.5, 0.04, 16, 100),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.35 })
+  );
+  ring1.rotation.x = Math.PI / 3;
+  scene.add(ring1);
+
+  ring2 = new THREE.Mesh(
+    new THREE.TorusGeometry(8.8, 0.03, 16, 100),
+    new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.28 })
+  );
+  ring2.rotation.y = Math.PI / 4;
+  scene.add(ring2);
+
+  const pGeo = new THREE.BufferGeometry();
+  const pos = new Float32Array(220 * 3);
+  for (let i = 0; i < 660; i++) pos[i] = (Math.random() - 0.5) * 35;
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.12, transparent: true, opacity: 0.6 }));
+  scene.add(particles);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  animate3D();
+}
+
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  if (globe) { globe.rotation.y += 0.0025; globe.rotation.x += 0.001; }
+  if (ring1) { ring1.rotation.z += 0.006; ring1.rotation.y += 0.003; }
+  if (ring2) { ring2.rotation.x -= 0.004; ring2.rotation.z -= 0.003; }
+  if (particles) particles.rotation.y -= 0.001;
+  renderer.render(scene, camera);
+}
+
+// ==========================================
+// 4. SPIN WHEEL (500 TO 20,000 COINS)
+// ==========================================
+const WHEEL_SEGMENTS = [500, 1500, 3000, 5000, 10000, 20000, 1000, 7500];
+const WHEEL_COLORS = ['#0284c7', '#7c3aed', '#059669', '#d97706', '#e11d48', '#eab308', '#0d9488', '#4f46e5'];
+let wheelAngle = 0;
+let isSpinning = false;
+
+function drawWheel(angleRad = 0) {
+  const c = document.getElementById('wheel-canvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const cx = c.width / 2, cy = c.height / 2, r = cx - 6;
+  const n = WHEEL_SEGMENTS.length;
+  const arc = (Math.PI * 2) / n;
+
+  ctx.clearRect(0, 0, c.width, c.height);
+  for (let i = 0; i < n; i++) {
+    const start = angleRad + i * arc;
+    const end = start + arc;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(start + arc / 2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px Segoe UI, sans-serif';
+    ctx.fillText(WHEEL_SEGMENTS[i].toLocaleString(), r - 12, 5);
+    ctx.restore();
+  }
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#fbbf24';
+  ctx.stroke();
+}
+
+function spinWheel() {
+  if (isSpinning) return;
+  isSpinning = true;
+  const btn = document.getElementById('btn-spin');
+  btn.disabled = true;
+  playTone(440, 0.1, 'triangle');
+
+  const n = WHEEL_SEGMENTS.length;
+  const arc = (Math.PI * 2) / n;
+  const winIdx = Math.floor(Math.random() * n);
+  const prize = WHEEL_SEGMENTS[winIdx];
+
+  // Pointer is at top (-PI/2). Target segment center aligns with -PI/2.
+  const targetCenter = winIdx * arc + arc / 2;
+  const desiredMod = ((-Math.PI / 2 - targetCenter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  const currentMod = ((wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  let delta = desiredMod - currentMod;
+  if (delta < 0) delta += Math.PI * 2;
+  const totalSpin = Math.PI * 2 * 6 + delta;
+
+  const startAngle = wheelAngle;
+  const duration = 2800;
+  const t0 = performance.now();
+  let lastTick = 0;
+
+  function step(now) {
+    const p = Math.min(1, (now - t0) / duration);
+    const ease = 1 - Math.pow(1 - p, 3);
+    wheelAngle = startAngle + totalSpin * ease;
+    drawWheel(wheelAngle);
+
+    if (now - lastTick > 110 && p < 0.9) {
+      playTone(500 + p * 300, 0.04, 'sine');
+      lastTick = now;
+    }
+
+    if (p < 1) {
+      requestAnimationFrame(step);
+    } else {
+      isSpinning = false;
+      btn.disabled = false;
+      addCoins(prize);
+      playTone(880, 0.25, 'triangle');
+      document.getElementById('spin-result').textContent = `🎉 You won +${prize.toLocaleString()} Coins!`;
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+// ==========================================
+// 5. COINS, CUSTOM NAME, ROOMS & RESTORE
+// ==========================================
+const KEY_COINS = 'spyhunter_coins_v5';
+const KEY_NAME = 'spyhunter_custom_name_v5';
+const KEY_SESSION = 'spyhunter_session_v5';
+const KEY_ROOMS = 'spyhunter_rooms_v5';
+const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('spyhunter_sync_v5') : null;
+
+let coins = 5000;
+let myId = 'agent_' + Math.random().toString(36).slice(2, 8);
+let gameState = null;
+let timerId = null;
+let cardFlipped = false;
+
+window.onload = () => {
+  init3D();
+  loadSavedVol();
+  loadCoins();
+  loadCustomName();
+  drawWheel(0);
+  seedOpenRooms();
+  refreshOpenRooms();
+  checkRestoreBanner();
+
+  if (syncChannel) {
+    syncChannel.onmessage = (e) => {
+      if (e.data.type === 'ROOMS_SYNC') {
+        refreshOpenRooms();
+        if (gameState && gameState.mode === 'online') syncRoom(gameState.code);
+      }
+    };
+  }
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY_ROOMS) {
+      refreshOpenRooms();
+      if (gameState && gameState.mode === 'online') syncRoom(gameState.code);
+    }
+  });
+};
+
+function loadSavedVol() {
+  const v = localStorage.getItem('spyhunter_vol_v5');
+  if (v !== null) {
+    document.getElementById('volume-slider').value = v;
+    volumeLevel = Number(v) / 100;
+    document.getElementById('vol-label').textContent = v + '%';
+  }
+}
+
+function loadCoins() {
+  const raw = localStorage.getItem(KEY_COINS);
+  coins = raw !== null ? Math.max(0, Number(raw)) : 5000;
+  renderCoins();
+}
+
+function addCoins(delta) {
+  coins = Math.max(0, coins + Number(delta));
+  localStorage.setItem(KEY_COINS, String(coins));
+  renderCoins();
+}
+
+function renderCoins() {
+  document.getElementById('hud-coins').textContent = coins.toLocaleString();
+}
+
+function loadCustomName() {
+  const saved = localStorage.getItem(KEY_NAME);
+  const input = document.getElementById('player-name');
+  if (saved) {
+    input.value = saved;
+    document.getElementById('name-status').textContent = '✓ Saved';
+  } else {
+    const def = 'Spy_' + Math.floor(100 + Math.random() * 900);
+    input.value = def;
+    localStorage.setItem(KEY_NAME, def);
+    document.getElementById('name-status').textContent = '✓ Saved';
+  }
+}
+
+function saveCustomName() {
+  const val = document.getElementById('player-name').value.trim();
+  if (!val) return alert('Please enter a name first!');
+  localStorage.setItem(KEY_NAME, val);
+  document.getElementById('name-status').textContent = '✓ Saved';
+  playTone(720, 0.1, 'sine');
+}
+
+function getPlayerName() {
+  const val = document.getElementById('player-name').value.trim();
+  return val || localStorage.getItem(KEY_NAME) || 'Spy_007';
+}
+
+function getRooms() {
+  try { return JSON.parse(localStorage.getItem(KEY_ROOMS) || '{}'); }
+  catch { return {}; }
+}
+
+function saveRooms(rooms) {
+  localStorage.setItem(KEY_ROOMS, JSON.stringify(rooms));
+  if (syncChannel) syncChannel.postMessage({ type: 'ROOMS_SYNC' });
+}
+
+function seedOpenRooms() {
+  const rooms = getRooms();
+  if (Object.keys(rooms).length === 0) {
+    rooms['A101'] = {
+      code: 'A101',
+      host: 'ShadowFox',
+      mode: 'online',
+      status: 'OPEN',
+      players: [
+        { id: 'bot1', name: 'ShadowFox', isAI: true },
+        { id: 'bot2', name: 'Viper_AI', isAI: true },
+        { id: 'bot3', name: 'Nova_AI', isAI: true }
+      ],
+      chat: [{ sender: 'SYSTEM', text: 'Room A101 open! Join anytime.', type: 'sys' }],
+      location: null,
+      spyId: null,
+      timeLeft: 240
+    };
+    rooms['B202'] = {
+      code: 'B202',
+      host: 'FalconEye',
+      mode: 'online',
+      status: 'OPEN',
+      players: [
+        { id: 'bot4', name: 'FalconEye', isAI: true },
+        { id: 'bot5', name: 'Cipher_AI', isAI: true }
+      ],
+      chat: [{ sender: 'SYSTEM', text: 'Room B202 open for agents.', type: 'sys' }],
+      location: null,
+      spyId: null,
+      timeLeft: 240
+    };
+    saveRooms(rooms);
+  }
+}
+
+function refreshOpenRooms() {
+  const rooms = getRooms();
+  const list = Object.values(rooms).filter(r => r.status === 'OPEN' || r.status === 'PLAYING');
+  const box = document.getElementById('open-rooms-container');
+  if (!list.length) {
+    box.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.8rem;padding:8px;">No open rooms right now. Create one above!</div>`;
+    return;
+  }
+  box.innerHTML = list.map(r => `
+    <div class="room-item">
+      <div class="room-info">
+        <h4>Room #${r.code} <span class="badge">${r.status}</span></h4>
+        <span>Host: ${r.host} • ${r.players.length} Players</span>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="joinRoomByCode('${r.code}')">Join Room</button>
+    </div>
+  `).join('');
+}
+
+function saveSession() {
+  if (!gameState) return;
+  localStorage.setItem(KEY_SESSION, JSON.stringify({ gameState, myId }));
+}
+
+function clearSavedSession() {
+  localStorage.removeItem(KEY_SESSION);
+  document.getElementById('restore-banner').classList.add('hidden');
+}
+
+function checkRestoreBanner() {
+  try {
+    const raw = localStorage.getItem(KEY_SESSION);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data && data.gameState && data.gameState.status !== 'ENDED') {
+      document.getElementById('restore-text').textContent = `Code #${data.gameState.code} (${data.gameState.mode.toUpperCase()})`;
+      document.getElementById('restore-banner').classList.remove('hidden');
+    }
+  } catch {}
+}
+
+function restoreRoom() {
+  try {
+    const raw = localStorage.getItem(KEY_SESSION);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    gameState = data.gameState;
+    myId = data.myId || myId;
+    document.getElementById('restore-banner').classList.add('hidden');
+    if (gameState.mode === 'online' && gameState.status === 'OPEN') {
+      showScreen('screen-lobby');
+      renderLobby();
+    } else {
+      showScreen('screen-game');
+      renderGame();
+      startTimer();
+    }
+  } catch {
+    clearSavedSession();
+  }
+}
+
+function stepOutToHome() {
+  saveSession();
+  clearInterval(timerId);
+  showScreen('screen-home');
+  checkRestoreBanner();
+  refreshOpenRooms();
+}
+
+// ==========================================
+// 6. SYSTEM RANDOM LOCATION PICKER (220+)
+// ==========================================
+function pickSystemLocation(avoidLoc = null) {
+  const pool = avoidLoc ? LOCATIONS_220.filter(x => x !== avoidLoc) : LOCATIONS_220;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ==========================================
+// 7. SOLO & ONLINE ROOM FLOW
+// ==========================================
+function startSoloGame() {
+  saveCustomName();
+  const count = Number(document.getElementById('solo-count').value);
+  const players = [{ id: myId, name: getPlayerName(), isAI: false }];
+  for (let i = 1; i < count; i++) {
+    players.push({ id: 'ai_' + i, name: AI_NAMES[(i - 1) % AI_NAMES.length], isAI: true });
+  }
+  const spyId = players[Math.floor(Math.random() * players.length)].id;
+  const loc = pickSystemLocation();
+
+  gameState = {
+    code: 'SOLO',
+    mode: 'solo',
+    status: 'PLAYING',
+    location: loc,
+    spyId,
+    players,
+    chat: [
+      { sender: 'SYSTEM', text: `System randomly picked 1 of ${LOCATIONS_220.length} locations!`, type: 'sys' }
+    ],
+    timeLeft: 240
+  };
+  cardFlipped = false;
+  document.getElementById('role-card-inner').classList.remove('flipped');
+  saveSession();
+  playTone(620, 0.14, 'sine');
+  showScreen('screen-game');
+  renderGame();
+  startTimer();
+}
+
+function createOnlineRoom() {
+  saveCustomName();
+  const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const room = {
+    code,
+    host: getPlayerName(),
+    mode: 'online',
+    status: 'OPEN',
+    players: [{ id: myId, name: getPlayerName(), isAI: false }],
+    chat: [{ sender: 'SYSTEM', text: `Room #${code} created! Share code ${code} to join.`, type: 'sys' }],
+    location: null,
+    spyId: null,
+    timeLeft: 240
+  };
+  const rooms = getRooms();
+  rooms[code] = room;
+  saveRooms(rooms);
+
+  gameState = room;
+  saveSession();
+  showScreen('screen-lobby');
+  renderLobby();
+}
+
+function joinByCode() {
+  const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+  if (!code) return alert('Enter a room code!');
+  joinRoomByCode(code);
+}
+
+function joinRoomByCode(code) {
+  saveCustomName();
+  const rooms = getRooms();
+  const room = rooms[code];
+  if (!room) return alert('Room not found!');
+  if (!room.players.some(p => p.id === myId)) {
+    room.players.push({ id: myId, name: getPlayerName(), isAI: false });
+    room.chat.push({ sender: 'SYSTEM', text: `${getPlayerName()} joined room #${code}.`, type: 'sys' });
+    saveRooms(rooms);
+  }
+  gameState = room;
+  saveSession();
+  if (room.status === 'PLAYING') {
+    showScreen('screen-game');
+    renderGame();
+    startTimer();
+  } else {
+    showScreen('screen-lobby');
+    renderLobby();
+  }
+}
+
+function syncRoom(code) {
+  const rooms = getRooms();
+  if (!rooms[code]) return;
+  gameState = rooms[code];
+  saveSession();
+  if (gameState.status === 'OPEN') renderLobby();
+  else if (gameState.status === 'PLAYING') {
+    showScreen('screen-game');
+    renderGame();
+    startTimer();
+  } else if (gameState.status === 'ENDED') {
+    renderEndScreen(gameState.endReason || 'Game ended');
+  }
+}
+
+function renderLobby() {
+  document.getElementById('lobby-code').textContent = gameState.code;
+  document.getElementById('lobby-players').innerHTML = gameState.players.map(p => `
+    <div class="p-chip">🕵️ ${p.name} ${p.isAI ? '<span style="color:var(--primary);font-size:0.68rem;">(AI)</span>' : ''}</div>
+  `).join('');
+  renderChat('lobby-chat-box');
+}
+
+function startOnlineMatch() {
+  while (gameState.players.length < 4) {
+    const i = gameState.players.length;
+    gameState.players.push({ id: 'bot_' + Date.now() + i, name: AI_NAMES[i % AI_NAMES.length], isAI: true });
+  }
+  gameState.status = 'PLAYING';
+  gameState.location = pickSystemLocation();
+  gameState.spyId = gameState.players[Math.floor(Math.random() * gameState.players.length)].id;
+  gameState.timeLeft = 240;
+  gameState.chat.push({ sender: 'SYSTEM', text: `Match started! System chose 1 of ${LOCATIONS_220.length} locations.`, type: 'sys' });
+
+  const rooms = getRooms();
+  rooms[gameState.code] = gameState;
+  saveRooms(rooms);
+  saveSession();
+
+  cardFlipped = false;
+  document.getElementById('role-card-inner').classList.remove('flipped');
+  showScreen('screen-game');
+  renderGame();
+  startTimer();
+}
+
+function exitRoomToHome() {
+  if (gameState && gameState.mode === 'online') {
+    const rooms = getRooms();
+    if (rooms[gameState.code]) {
+      rooms[gameState.code].players = rooms[gameState.code].players.filter(p => p.id !== myId);
+      if (rooms[gameState.code].players.length === 0) delete rooms[gameState.code];
+      saveRooms(rooms);
+    }
+  }
+  clearInterval(timerId);
+  clearSavedSession();
+  gameState = null;
+  showScreen('screen-home');
+  refreshOpenRooms();
+}
+
+// ==========================================
+// 8. GAMEPLAY, CHAT & VOTING
+// ==========================================
+function toggleCardFlip() {
+  cardFlipped = !cardFlipped;
+  document.getElementById('role-card-inner').classList.toggle('flipped', cardFlipped);
+  playTone(540, 0.08, 'sine');
+}
+
+function renderGame() {
+  if (!gameState) return;
+  document.getElementById('game-code').textContent = gameState.code;
+  const me = gameState.players.find(p => p.id === myId) || gameState.players[0];
+  const isSpy = me.id === gameState.spyId;
+
+  document.getElementById('role-back-face').classList.toggle('spy', isSpy);
+  document.getElementById('role-badge').textContent = isSpy ? '⚠️ YOU ARE THE SPY' : '✅ SECRET AGENT';
+  document.getElementById('role-badge').style.color = isSpy ? '#fb7185' : '#fbbf24';
+  document.getElementById('role-location').textContent = isSpy ? '??? UNKNOWN ???' : gameState.location;
+  document.getElementById('role-hint').textContent = isSpy
+    ? 'Listen to chat and guess the location!'
+    : 'Ask questions in chat to spot the Spy!';
+
+  document.getElementById('game-players').innerHTML = gameState.players.map(p => `
+    <div class="p-chip">🟢 ${p.name}</div>
+  `).join('');
+
+  document.getElementById('vote-grid').innerHTML = gameState.players.map(p => `
+    <button class="vote-btn" onclick="votePlayer('${p.id}')">🎯 Vote ${p.name}</button>
+  `).join('');
+
+  renderChat('game-chat-box');
+}
+
+function sendChat(ctx) {
+  const inputId = ctx === 'lobby' ? 'lobby-chat-input' : 'game-chat-input';
+  const input = document.getElementById(inputId);
+  const text = input.value.trim();
+  if (!text || !gameState) return;
+
+  gameState.chat.push({ sender: getPlayerName(), senderId: myId, text, type: 'user' });
+  input.value = '';
+  playTone(680, 0.07, 'sine');
+
+  if (gameState.mode === 'online') {
+    const rooms = getRooms();
+    rooms[gameState.code] = gameState;
+    saveRooms(rooms);
+  }
+  saveSession();
+  renderChat(ctx === 'lobby' ? 'lobby-chat-box' : 'game-chat-box');
+
+  if (ctx === 'game') triggerAIReply();
+}
+
+function askQuickQuestion() {
+  document.getElementById('game-chat-input').value = QUICK_Q[Math.floor(Math.random() * QUICK_Q.length)];
+  sendChat('game');
+}
+
+function triggerAIReply() {
+  const bots = gameState.players.filter(p => p.isAI);
+  if (!bots.length) return;
+  setTimeout(() => {
+    if (!gameState || gameState.status !== 'PLAYING') return;
+    const bot = bots[Math.floor(Math.random() * bots.length)];
+    const replies = [
+      "Pretty normal around here, keep an eye out!",
+      "I know this place well—nothing unusual.",
+      "Interesting question... who do you suspect?",
+      "Everything looks calm so far."
+    ];
+    gameState.chat.push({ sender: bot.name, senderId: bot.id, text: replies[Math.floor(Math.random() * replies.length)], type: 'user' });
+    if (gameState.mode === 'online') {
+      const rooms = getRooms();
+      rooms[gameState.code] = gameState;
+      saveRooms(rooms);
+    }
+    saveSession();
+    renderChat('game-chat-box');
+  }, 800);
+}
+
+function renderChat(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box || !gameState) return;
+  box.innerHTML = gameState.chat.map(m => {
+    if (m.type === 'sys') return `<div class="chat-msg sys">${m.text}</div>`;
+    const isMe = m.senderId === myId;
+    return `<div class="chat-msg ${isMe ? 'me' : ''}"><span class="chat-sender">${m.sender}</span>${m.text}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function startTimer() {
+  clearInterval(timerId);
+  updateTimer();
+  timerId = setInterval(() => {
+    if (!gameState || gameState.status !== 'PLAYING') return clearInterval(timerId);
+    gameState.timeLeft--;
+    updateTimer();
+    if (gameState.timeLeft <= 0) {
+      clearInterval(timerId);
+      finishGame(false, 'Time up! Spy escaped.');
+    }
+  }, 1000);
+}
+
+function updateTimer() {
+  if (!gameState) return;
+  const m = String(Math.floor(gameState.timeLeft / 60)).padStart(2, '0');
+  const s = String(gameState.timeLeft % 60).padStart(2, '0');
+  document.getElementById('game-timer').textContent = `${m}:${s}`;
+}
+
+function votePlayer(targetId) {
+  const target = gameState.players.find(p => p.id === targetId);
+  if (!target) return;
+  clearInterval(timerId);
+  if (target.id === gameState.spyId) {
+    addCoins(1000);
+    finishGame(true, `${target.name} was the Spy! (+1,000 bonus coins)`);
+  } else {
+    finishGame(false, `${target.name} was not the Spy!`);
+  }
+}
+
+function endGameNow() {
+  clearInterval(timerId);
+  finishGame(false, 'Game ended.');
+}
+
+function finishGame(won, reason) {
+  gameState.status = 'ENDED';
+  gameState.endReason = reason;
+  gameState.won = won;
+  if (gameState.mode === 'online') {
+    const rooms = getRooms();
+    rooms[gameState.code] = gameState;
+    saveRooms(rooms);
+  }
+  clearSavedSession();
+  renderEndScreen(reason, won);
+}
+
+function renderEndScreen(reason, won = false) {
+  const spy = gameState.players.find(p => p.id === gameState.spyId);
+  document.getElementById('end-icon').textContent = won ? '🏆' : '🕵️‍♂️';
+  document.getElementById('end-title').textContent = won ? 'AGENTS WIN!' : 'ROUND ENDED';
+  document.getElementById('end-subtitle').textContent = reason;
+  document.getElementById('end-location').textContent = gameState.location || '-';
+  document.getElementById('end-spy').textContent = spy ? spy.name : '-';
+  document.getElementById('end-code').textContent = gameState.code;
+  showScreen('screen-end');
+}
+
+function playAgainSameCode() {
+  // Keep same room code and players, system picks a fresh location
+  const sameCode = gameState.code;
+  const nextLoc = pickSystemLocation(gameState.location);
+  const nextSpy = gameState.players[Math.floor(Math.random() * gameState.players.length)].id;
+
+  gameState.code = sameCode;
+  gameState.status = 'PLAYING';
+  gameState.location = nextLoc;
+  gameState.spyId = nextSpy;
+  gameState.timeLeft = 240;
+  gameState.chat = [
+    { sender: 'SYSTEM', text: `🔄 Re-entered Room #${sameCode}! System picked a new location.`, type: 'sys' }
+  ];
+
+  if (gameState.mode === 'online') {
+    const rooms = getRooms();
+    rooms[sameCode] = gameState;
+    saveRooms(rooms);
+  }
+  cardFlipped = false;
+  document.getElementById('role-card-inner').classList.remove('flipped');
+  saveSession();
+  playTone(740, 0.14, 'sine');
+  showScreen('screen-game');
+  renderGame();
+  startTimer();
+}
+
+function exitFromEnd() {
+  if (gameState && gameState.mode === 'online') {
+    const rooms = getRooms();
+    delete rooms[gameState.code];
+    saveRooms(rooms);
+  }
+  clearSavedSession();
+  gameState = null;
+  showScreen('screen-home');
+  refreshOpenRooms();
+}
+
+function showScreen(id) {
+  ['screen-home', 'screen-lobby', 'screen-game', 'screen-end'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+</script>
+</body>
+</html>
